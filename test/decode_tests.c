@@ -97,6 +97,29 @@ void test_zlib_decode(void) {
     free(msg_gzip_decompressed);
 }
 
+void test_zlib_decode_invalid(void) {
+    const char* msg_zlib = "eJwLycgsVgCixLz8kozUIoWS1OISheKSosy8dEUGAKBMCl4=";
+
+    size_t dSize;
+    size_t decompressed_size = 0;
+
+    uint8_t* in = tmj_b64_decode(msg_zlib, &dSize);
+    TEST_ASSERT_NOT_NULL(in);
+
+    // Truncated stream
+    TEST_ASSERT_NULL(tmj_zlib_decompress(in, dSize / 2, &decompressed_size));
+
+    // Corrupted checksum
+    in[dSize - 1] ^= 0xFF;
+    TEST_ASSERT_NULL(tmj_zlib_decompress(in, dSize, &decompressed_size));
+
+    // Not a zlib stream at all
+    memset(in, 0, dSize);
+    TEST_ASSERT_NULL(tmj_zlib_decompress(in, dSize, &decompressed_size));
+
+    free(in);
+}
+
 void test_zlib_encode(void) {
     const char* msg_zlib = "This is another test string!";
 
@@ -138,6 +161,7 @@ int main(void) {
     RUN_TEST(test_b64_encode);
 #ifdef LIBTMJ_ZLIB
     RUN_TEST(test_zlib_decode);
+    RUN_TEST(test_zlib_decode_invalid);
     RUN_TEST(test_zlib_encode);
 #endif
 #ifdef LIBTMJ_ZSTD

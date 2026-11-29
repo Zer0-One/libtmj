@@ -54,7 +54,7 @@ To enable the test suite, invoke cmake with:
 ```
 -DCMAKE_BUILD_TYPE=Debug -DLIBTMJ_TEST=True
 ```
-Then run the tests with:
+Then `make` again, and run the tests with:
 ```
 ctest // For *nix
 ctest -C Debug // For Windows
@@ -149,7 +149,7 @@ the README.
 
     BSD 2-Clause License
 
-    Copyright (c) 2023-2025, David Zero
+    Copyright (c) 2023-2026, David Zero
     All rights reserved.
 
     Redistribution and use in source and binary forms, with or without

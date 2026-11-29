@@ -136,9 +136,7 @@ uint8_t* tmj_zlib_decompress(const uint8_t* data, size_t data_size, size_t* deco
                 if (stream.avail_out != 0) {
                     logmsg(TMJ_LOG_ERR, "Decode (zlib): No progress possible");
 
-                    free(out);
-
-                    return NULL;
+                    goto fail_zlib;
                 }
 
                 logmsg(TMJ_LOG_DEBUG, "Decode (zlib): Z_BUF_ERROR");
@@ -150,9 +148,7 @@ uint8_t* tmj_zlib_decompress(const uint8_t* data, size_t data_size, size_t* deco
                 if (tmp == NULL) {
                     logmsg(TMJ_LOG_ERR, "Decode (zlib): Unable to grow inflate output buffer, the system is out memory");
 
-                    free(out);
-
-                    return NULL;
+                    goto fail_zlib;
                 }
 
                 out = tmp;
@@ -205,11 +201,13 @@ uint8_t* tmj_zlib_decompress(const uint8_t* data, size_t data_size, size_t* deco
     return out;
 
 fail_zlib:
-    free(out);
-
     if (stream.msg) {
         logmsg(TMJ_LOG_ERR, "Decode (zlib): zlib error: '%s'", stream.msg);
     }
+
+    inflateEnd(&stream);
+
+    free(out);
 
     return NULL;
 }
@@ -293,12 +291,15 @@ uint8_t* tmj_zlib_compress(const uint8_t* data, size_t data_size, int level, siz
                 logmsg(TMJ_LOG_DEBUG, "Decode (zlib): deflate OK");
 
                 if (stream.avail_out == 0) { // more space needed
-                    out = realloc(out, DEFLATE_BLOCK_SIZE * realloc_scale);
-                    if (out == NULL) {
+                    void* tmp = realloc(out, DEFLATE_BLOCK_SIZE * realloc_scale);
+
+                    if (tmp == NULL) {
                         logmsg(TMJ_LOG_ERR, "Decode (zlib): Unable to grow deflate output buffer, the system is out memory");
 
-                        return NULL;
+                        goto fail_zlib;
                     }
+
+                    out = tmp;
 
                     stream.avail_out = DEFLATE_BLOCK_SIZE;
 
@@ -336,11 +337,13 @@ uint8_t* tmj_zlib_compress(const uint8_t* data, size_t data_size, int level, siz
     return out;
 
 fail_zlib:
-    free(out);
-
     if (stream.msg) {
         logmsg(TMJ_LOG_ERR, "Decode (zlib): zlib error: '%s'", stream.msg);
     }
+
+    deflateEnd(&stream);
+
+    free(out);
 
     return NULL;
 }
