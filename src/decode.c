@@ -1,4 +1,4 @@
-#include <ctype.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -409,6 +409,10 @@ size_t b64_decode_size(const char* data) {
     return ret;
 }
 
+bool b64_is_alnum(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+}
+
 uint8_t* tmj_b64_decode(const char* data, size_t* decoded_size) {
     if (data == NULL) {
         logmsg(TMJ_LOG_ERR, "Decode (b64): Unable to decode null input");
@@ -435,7 +439,7 @@ uint8_t* tmj_b64_decode(const char* data, size_t* decoded_size) {
 
     // Validate the input
     for (size_t i = 0; i < len; i++) {
-        if (isalnum(data[i])) {
+        if (b64_is_alnum(data[i])) {
             continue;
         }
 
@@ -443,7 +447,9 @@ uint8_t* tmj_b64_decode(const char* data, size_t* decoded_size) {
             continue;
         }
 
-        if ((i == len - 1 || i == len - 2) && data[i] == '=') {
+        // Allow '=' only if it's one of the last two chars, and only allow it
+        // in the len - 2 position if the last char is also a '='.
+        if ((i == len - 1 || i == len - 2) && data[i] == '=' && data[len - 1] == '=') {
             continue;
         }
 
