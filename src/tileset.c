@@ -718,6 +718,8 @@ Tileset* tmj_tileset_load(const char* tileset) {
 void tmj_tileset_free(Tileset* tileset) {
     if (tileset == NULL) {
         logmsg(TMJ_LOG_ERR, "Unable to free null tileset");
+
+        return;
     }
 
     tilesets_free(tileset, 1);
