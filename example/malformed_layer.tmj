@@ -1,0 +1,49 @@
+{
+ "_comment":[
+  "Test fixture for test_map_load_malformed() in test/map_tests.c. This map is intentionally invalid."
+ ],
+ "compressionlevel":-1,
+ "height":2,
+ "infinite":false,
+ "layers":[
+        {
+         "data":[1, 2, 3, 4],
+         "height":2,
+         "id":1,
+         "name":"valid",
+         "opacity":1,
+         "type":"tilelayer",
+         "visible":true,
+         "width":2,
+         "x":0,
+         "y":0
+        },
+        {
+         "_comment":[
+          "FAILURE: \"visible\" is a string, but it must be a boolean.",
+          "unpack_layers() rejects this layer after the first one was unpacked. It used to free only",
+          "the layer array itself, leaking the first layer's \"data\"."
+         ],
+         "data":[1, 2, 3, 4],
+         "height":2,
+         "id":2,
+         "name":"invalid",
+         "opacity":1,
+         "type":"tilelayer",
+         "visible":"true",
+         "width":2,
+         "x":0,
+         "y":0
+        }],
+ "nextlayerid":9,
+ "nextobjectid":9,
+ "orientation":"orthogonal",
+ "renderorder":"right-down",
+ "tiledversion":"1.12.2",
+ "tileheight":16,
+ "tilesets":[],
+ "tilewidth":16,
+ "type":"map",
+ "version":"1.10",
+ "width":2
+}

@@ -69,6 +69,35 @@ void test_map_load(void) {
     free(s);
 }
 
+// Each of these maps has a valid element followed by an invalid one. The
+// "_comment" fields inside each file explain which field is invalid, and what
+// the loader has already allocated by the time it reaches that field.
+char* malformed_map_paths[] = {
+        "example/malformed_layer.tmj",
+        "example/malformed_nested_layer.tmj",
+        "example/malformed_object.tmj",
+        "example/malformed_chunk.tmj",
+        "example/malformed_tileset.tmj",
+};
+
+// Loading must fail, and must not leak the elements that were unpacked before
+// the invalid one (the runtime sanitizers in Debug builds will fail this test
+// if it does).
+void test_map_load_malformed(void) {
+    for (size_t i = 0; i < sizeof(malformed_map_paths) / sizeof(malformed_map_paths[0]); i++) {
+        const char* path = malformed_map_paths[i];
+
+        json_error_t error;
+        json_t* root = json_load_file(path, JSON_REJECT_DUPLICATES, &error);
+
+        TEST_ASSERT_NOT_NULL_MESSAGE(root, path);
+
+        json_decref(root);
+
+        TEST_ASSERT_NULL_MESSAGE(tmj_map_loadf(path, true), path);
+    }
+}
+
 void test_map_free(void) {
     tmj_map_free(mf);
     tmj_map_free(mf2);
@@ -79,6 +108,7 @@ int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_map_loadf);
     RUN_TEST(test_map_load);
+    RUN_TEST(test_map_load_malformed);
     RUN_TEST(test_map_free);
     return UNITY_END();
 }

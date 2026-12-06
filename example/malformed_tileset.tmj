@@ -1,0 +1,67 @@
+{
+ "_comment":[
+  "Test fixture for test_map_load_malformed() in test/map_tests.c. This map is intentionally invalid."
+ ],
+ "compressionlevel":-1,
+ "height":2,
+ "infinite":false,
+ "layers":[
+        {
+         "data":[1, 2, 3, 4],
+         "height":2,
+         "id":1,
+         "name":"valid",
+         "opacity":1,
+         "type":"tilelayer",
+         "visible":true,
+         "width":2,
+         "x":0,
+         "y":0
+        }],
+ "nextlayerid":9,
+ "nextobjectid":9,
+ "orientation":"orthogonal",
+ "renderorder":"right-down",
+ "tiledversion":"1.12.2",
+ "tileheight":16,
+ "tilesets":[
+        {
+         "columns":2,
+         "firstgid":1,
+         "image":"malformed_tileset.png",
+         "imageheight":32,
+         "imagewidth":32,
+         "margin":0,
+         "name":"valid",
+         "spacing":0,
+         "tilecount":4,
+         "tileheight":16,
+         "tiles":[
+                {
+                 "animation":[
+                        {
+                         "duration":100,
+                         "tileid":0
+                        },
+                        {
+                         "duration":100,
+                         "tileid":1
+                        }],
+                 "id":0
+                }],
+         "tilewidth":16
+        },
+        {
+         "_comment":[
+          "FAILURE: \"source\" is a number, but it must be a string.",
+          "map_load_json() rejects this tileset after the first one was unpacked. It used to free only",
+          "the tileset array itself, leaking the first tileset's tiles and animation frames."
+         ],
+         "firstgid":5,
+         "source":5
+        }],
+ "tilewidth":16,
+ "type":"map",
+ "version":"1.10",
+ "width":2
+}

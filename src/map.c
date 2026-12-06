@@ -266,6 +266,25 @@ Text* unpack_text(json_t* text) {
     return ret;
 }
 
+/**
+ * Helper function to free Objects. May cause undefined behavior if the objects
+ * were modified by the caller of map_load().
+ */
+void free_objects(Object* objects, size_t object_count) {
+    if (objects == NULL) {
+        return;
+    }
+
+    for (size_t i = 0; i < object_count; i++) {
+        // We don't bother freeing polyline, because polygon and polyline are a union
+        free(objects[i].polygon);
+        free(objects[i].text);
+        free(objects[i].properties);
+    }
+
+    free(objects);
+}
+
 Object* unpack_objects(json_t* objects) {
     if (objects == NULL) {
         return NULL;
@@ -352,9 +371,7 @@ Object* unpack_objects(json_t* objects) {
         if (unpk == -1) {
             logmsg(TMJ_LOG_ERR, "Unable to unpack object, %s at line %d column %d", error.text, error.line, error.column);
 
-            free(ret);
-
-            return NULL;
+            goto fail;
         }
 
         // Unpack properties
@@ -364,7 +381,7 @@ Object* unpack_objects(json_t* objects) {
             if (ret[idx].properties == NULL) {
                 logmsg(TMJ_LOG_ERR, "Unable to unpack object properties");
 
-                goto fail_properties;
+                goto fail;
             }
 
             ret[idx].property_count = json_array_size(properties);
@@ -377,7 +394,7 @@ Object* unpack_objects(json_t* objects) {
             if (ret[idx].text == NULL) {
                 logmsg(TMJ_LOG_ERR, "Unable to unpack object text");
 
-                goto fail_text;
+                goto fail;
             }
         }
 
@@ -391,7 +408,7 @@ Object* unpack_objects(json_t* objects) {
             ret[idx].polygon = unpack_points(polygon);
 
             if (ret[idx].polygon == NULL) {
-                goto fail_polygon;
+                goto fail;
             }
 
             ret[idx].polygon_point_count = json_array_size(polygon);
@@ -406,7 +423,7 @@ Object* unpack_objects(json_t* objects) {
             ret[idx].polyline = unpack_points(polyline);
 
             if (ret[idx].polyline == NULL) {
-                goto fail_polyline;
+                goto fail;
             }
 
             ret[idx].polyline_point_count = json_array_size(polyline);
@@ -415,36 +432,25 @@ Object* unpack_objects(json_t* objects) {
 
     return ret;
 
-fail_polygon:
-fail_polyline:
-    for (size_t i = 0; i < object_count; i++) {
-        free(ret[i].text);
-    }
-
-fail_text:
-    for (size_t i = 0; i < object_count; i++) {
-        free(ret[i].properties);
-    }
-
-fail_properties:
-    free(ret);
+fail:
+    free_objects(ret, object_count);
 
     return NULL;
 }
 
-/**
- * Helper function to free Objects. May cause undefined behavior if the objects
- * were modified by the caller of map_load().
- */
-void free_objects(Object* objects, size_t object_count) {
-    for (size_t i = 0; i < object_count; i++) {
-        // We don't bother freeing polyline, because polygon and polyline are a union
-        free(objects[i].polygon);
-        free(objects[i].text);
-        free(objects[i].properties);
+// Helper function for freeing chunks, since they contain dynamically-allocated arrays
+void free_chunks(Chunk* chunks, size_t chunk_count) {
+    if (chunks == NULL) {
+        return;
     }
 
-    free(objects);
+    for (size_t i = 0; i < chunk_count; i++) {
+        if (!chunks[i].data_is_str) {
+            free(chunks[i].data_uint);
+        }
+    }
+
+    free(chunks);
 }
 
 Chunk* unpack_chunks(json_t* chunks, size_t* chunk_count) {
@@ -460,9 +466,9 @@ Chunk* unpack_chunks(json_t* chunks, size_t* chunk_count) {
 
     json_error_t error;
 
-    *chunk_count = json_array_size(chunks);
+    size_t count = json_array_size(chunks);
 
-    Chunk* ret = calloc(*chunk_count, sizeof(Chunk));
+    Chunk* ret = calloc(count, sizeof(Chunk));
 
     if (ret == NULL) {
         logmsg(TMJ_LOG_ERR, "Unable to unpack chunks, the system is out of memory");
@@ -497,19 +503,19 @@ Chunk* unpack_chunks(json_t* chunks, size_t* chunk_count) {
         if (unpk == -1) {
             logmsg(TMJ_LOG_ERR, "Unable to unpack chunk, %s at line %d column %d", error.text, error.line, error.column);
 
-            goto fail_chunk;
+            goto fail;
         }
 
         if (json_is_string(data)) {
+            ret[idx].data_is_str = true;
+
             unpk = json_unpack_ex(data, &error, 0, "s", &ret[idx].data_str);
 
             if (unpk == -1) {
                 logmsg(TMJ_LOG_ERR, "Unable to unpack chunk data, %s at line %d column %d", error.text, error.line, error.column);
 
-                goto fail_chunk;
+                goto fail;
             }
-
-            ret[idx].data_is_str = true;
         } else if (json_is_array(data)) {
             ret[idx].data_count = json_array_size(data);
 
@@ -518,7 +524,7 @@ Chunk* unpack_chunks(json_t* chunks, size_t* chunk_count) {
             if (ret[idx].data_uint == NULL) {
                 logmsg(TMJ_LOG_ERR, "Unable to unpack chunk data, the system is out memory");
 
-                goto fail_chunk;
+                goto fail;
             }
 
             size_t idx2;
@@ -530,40 +536,48 @@ Chunk* unpack_chunks(json_t* chunks, size_t* chunk_count) {
                 if (unpk == -1) {
                     logmsg(TMJ_LOG_ERR, "Unable to unpack chunk datum, %s at line %d column %d", error.text, error.line, error.column);
 
-                    goto fail_data;
+                    goto fail;
                 }
             }
         } else {
             logmsg(TMJ_LOG_ERR, "Unable to unpack chunk, chunk data must be a string or an array of uint");
 
-            goto fail_chunk;
+            goto fail;
         }
     }
+
+    *chunk_count = count;
 
     return ret;
 
-fail_data:
-    for (size_t i = 0; i < *chunk_count; i++) {
-        if (!ret[i].data_is_str) {
-            free(ret[i].data_uint);
-        }
-    }
-
-fail_chunk:
-    free(ret);
+fail:
+    free_chunks(ret, count);
 
     return NULL;
 }
 
-// Helper function for freeing chunks, since they contain dynamically-allocated arrays
-void free_chunks(Chunk* chunks, size_t chunk_count) {
-    for (size_t i = 0; i < chunk_count; i++) {
-        if (!chunks[i].data_is_str) {
-            free(chunks[i].data_uint);
-        }
+/**
+ * Helper function for freeing layer tree associated with a map. May result in
+ * undefined behavior if the layer objects were modified by the caller of
+ * map_load().
+ */
+void layers_free(Layer* layers, size_t layer_count) {
+    if (layers == NULL) {
+        return;
     }
 
-    free(chunks);
+    for (size_t i = 0; i < layer_count; i++) {
+        free_objects(layers[i].objects, layers[i].object_count);
+        free_chunks(layers[i].chunks, layers[i].chunk_count);
+        free(layers[i].properties);
+        if (!layers[i].data_is_str) {
+            free(layers[i].data_uint);
+        }
+
+        layers_free(layers[i].layers, layers[i].layer_count);
+    }
+
+    free(layers);
 }
 
 /**
@@ -612,7 +626,7 @@ Layer* unpack_layers(json_t* layers) {
         if (unpk == -1) {
             logmsg(TMJ_LOG_ERR, "Could not unpack layer[%d], %s at line %d column %d", ret[idx].id, error.text, error.line, error.column);
 
-            goto fail_layer;
+            goto fail;
         }
 
         // Unpack scalar values
@@ -663,7 +677,7 @@ Layer* unpack_layers(json_t* layers) {
         if (unpk == -1) {
             logmsg(TMJ_LOG_ERR, "Could not unpack layer[%d], %s at line %d column %d", ret[idx].id, error.text, error.line, error.column);
 
-            goto fail_layer;
+            goto fail;
         }
 
         // Unpack conditional scalar values
@@ -696,7 +710,7 @@ Layer* unpack_layers(json_t* layers) {
             if (unpk == -1) {
                 logmsg(TMJ_LOG_ERR, "Could not unpack layer[%d], %s at line %d column %d", ret[idx].id, error.text, error.line, error.column);
 
-                goto fail_layer;
+                goto fail;
             }
         } else if (strcmp(ret[idx].type, "tilelayer") == 0) {
             ret[idx].encoding = "csv";
@@ -720,7 +734,7 @@ Layer* unpack_layers(json_t* layers) {
             if (unpk == -1) {
                 logmsg(TMJ_LOG_ERR, "Could not unpack layer[%d], %s at line %d column %d", ret[idx].id, error.text, error.line, error.column);
 
-                goto fail_layer;
+                goto fail;
             }
         } else if (strcmp(ret[idx].type, "objectgroup") == 0) {
             ret[idx].draworder = "topdown";
@@ -729,7 +743,7 @@ Layer* unpack_layers(json_t* layers) {
             if (unpk == -1) {
                 logmsg(TMJ_LOG_ERR, "Could not unpack layer[%d], %s at line %d column %d", ret[idx].id, error.text, error.line, error.column);
 
-                goto fail_layer;
+                goto fail;
             }
         }
 
@@ -738,7 +752,7 @@ Layer* unpack_layers(json_t* layers) {
             if (!json_object_get(layer, "data") && !json_object_get(layer, "chunks")) {
                 logmsg(TMJ_LOG_ERR, "Could not unpack layer[%d], missing 'data' and 'chunks' fields", ret[idx].id);
 
-                goto fail_layer;
+                goto fail;
             }
         }
 
@@ -751,7 +765,7 @@ Layer* unpack_layers(json_t* layers) {
             if (unpk == -1) {
                 logmsg(TMJ_LOG_ERR, "Could not unpack layer[%d], %s at line %d column %d", ret[idx].id, error.text, error.line, error.column);
 
-                goto fail_layer;
+                goto fail;
             }
 
             if (json_is_string(data)) {
@@ -762,7 +776,7 @@ Layer* unpack_layers(json_t* layers) {
                 if (unpk == -1) {
                     logmsg(TMJ_LOG_ERR, "Could not unpack layer[%d], %s at line %d column %d", ret[idx].id, error.text, error.line, error.column);
 
-                    goto fail_layer;
+                    goto fail;
                 }
             } else if (json_is_array(data)) {
                 ret[idx].data_is_str = false;
@@ -774,7 +788,7 @@ Layer* unpack_layers(json_t* layers) {
                 if (ret[idx].data_uint == NULL) {
                     logmsg(TMJ_LOG_ERR, "Unable to unpack layer[%d]->data, the system is out of memory", ret[idx].id);
 
-                    goto fail_layer;
+                    goto fail;
                 }
 
                 json_t* datum;
@@ -785,13 +799,13 @@ Layer* unpack_layers(json_t* layers) {
                     unpk = json_unpack_ex(datum, &error, 0, "i", &ret[idx].data_uint[idx2]);
 
                     if (unpk == -1) {
-                        goto fail_data;
+                        goto fail;
                     }
                 }
             } else {
                 logmsg(TMJ_LOG_ERR, "Unable to unpack layer[%d]->data, data must be a string or an array", ret[idx].id);
 
-                goto fail_layer;
+                goto fail;
             }
         }
 
@@ -801,7 +815,7 @@ Layer* unpack_layers(json_t* layers) {
         unpk = json_unpack_ex(layer, &error, 0, "{s?o}", "properties", &properties);
 
         if (unpk == -1) {
-            goto fail_data;
+            goto fail;
         }
 
         if (properties != NULL) {
@@ -811,7 +825,7 @@ Layer* unpack_layers(json_t* layers) {
             if (ret[idx].properties == NULL) {
                 logmsg(TMJ_LOG_ERR, "Unable to unpack layer[%d]->properties", ret[idx].id);
 
-                goto fail_data;
+                goto fail;
             }
         }
 
@@ -822,7 +836,7 @@ Layer* unpack_layers(json_t* layers) {
             unpk = json_unpack_ex(layer, &error, 0, "{s?o}", "chunks", &chunks);
 
             if (unpk == -1) {
-                goto fail_properties;
+                goto fail;
             }
 
             if (chunks != NULL) {
@@ -831,7 +845,7 @@ Layer* unpack_layers(json_t* layers) {
                 if (ret[idx].chunks == NULL) {
                     logmsg(TMJ_LOG_ERR, "Unable to unpack layer[%d]->chunks", ret[idx].id);
 
-                    goto fail_properties;
+                    goto fail;
                 }
             }
         }
@@ -843,7 +857,7 @@ Layer* unpack_layers(json_t* layers) {
             unpk = json_unpack_ex(layer, &error, 0, "{s:o}", "objects", &objects);
 
             if (unpk == -1) {
-                goto fail_chunks;
+                goto fail;
             }
 
             if (objects != NULL) {
@@ -852,7 +866,7 @@ Layer* unpack_layers(json_t* layers) {
                 if (ret[idx].objects == NULL) {
                     logmsg(TMJ_LOG_ERR, "Unable to unpack layer[%d]->objects", ret[idx].id);
 
-                    goto fail_chunks;
+                    goto fail;
                 }
 
                 ret[idx].object_count = json_array_size(objects);
@@ -866,69 +880,29 @@ Layer* unpack_layers(json_t* layers) {
             unpk = json_unpack_ex(layer, &error, 0, "{s:o}", "layers", &nested_layers);
 
             if (unpk == -1) {
-                goto fail_objects;
+                goto fail;
             }
 
             if (json_is_array(nested_layers) && json_array_size(nested_layers) > 0) {
                 ret[idx].layers = unpack_layers(nested_layers);
-                ret[idx].layer_count = json_array_size(nested_layers);
 
                 if (ret[idx].layers == NULL) {
                     logmsg(TMJ_LOG_ERR, "Unable to unpack layer[%d]->layers", ret[idx].id);
 
-                    goto fail_objects;
+                    goto fail;
                 }
+
+                ret[idx].layer_count = json_array_size(nested_layers);
             }
         }
     }
 
     return ret;
 
-fail_objects:
-    for (size_t i = 0; i < layer_count; i++) {
-        free_objects(ret[i].objects, ret[i].object_count);
-    }
-fail_chunks:
-    for (size_t i = 0; i < layer_count; i++) {
-        free_chunks(ret[i].chunks, ret[i].chunk_count);
-    }
-
-fail_properties:
-    for (size_t i = 0; i < layer_count; i++) {
-        free(ret[i].properties);
-    }
-
-fail_data:
-    for (size_t i = 0; i < layer_count; i++) {
-        if (!ret[i].data_is_str) {
-            free(ret[i].data_uint);
-        }
-    }
-
-fail_layer:
-    free(ret);
+fail:
+    layers_free(ret, layer_count);
 
     return NULL;
-}
-
-/**
- * Helper function for freeing layer tree associated with a map. May result in
- * undefined behavior if the layer objects were modified by the caller of
- * map_load().
- */
-void layers_free(Layer* layers, size_t layer_count) {
-    for (size_t i = 0; i < layer_count; i++) {
-        free_objects(layers[i].objects, layers[i].object_count);
-        free_chunks(layers[i].chunks, layers[i].chunk_count);
-        free(layers[i].properties);
-        if (!layers[i].data_is_str) {
-            free(layers[i].data_uint);
-        }
-
-        layers_free(layers[i].layers, layers[i].layer_count);
-    }
-
-    free(layers);
 }
 
 Map* map_load_json(json_t* root, const char* path) {
@@ -1103,9 +1077,7 @@ Map* map_load_json(json_t* root, const char* path) {
         if (unpk == -1) {
             logmsg(TMJ_LOG_ERR, "Unable to unpack map[%s]->tilesets, %s at line %d column %d", path, error.text, error.line, error.column);
 
-            free(map->tilesets);
-
-            goto fail_layers;
+            goto fail_tilesets;
         }
 
         // The tileset is not included in the map object, save the firstgid and source

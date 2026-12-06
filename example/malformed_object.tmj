@@ -1,0 +1,77 @@
+{
+ "_comment":[
+  "Test fixture for test_map_load_malformed() in test/map_tests.c. This map is intentionally invalid."
+ ],
+ "compressionlevel":-1,
+ "height":2,
+ "infinite":false,
+ "layers":[
+        {
+         "draworder":"topdown",
+         "id":1,
+         "name":"objects",
+         "objects":[
+                {
+                 "height":0,
+                 "id":1,
+                 "name":"valid",
+                 "polygon":[
+                        {
+                         "x":0,
+                         "y":0
+                        },
+                        {
+                         "x":16,
+                         "y":0
+                        },
+                        {
+                         "x":16,
+                         "y":16
+                        }],
+                 "properties":[
+                        {
+                         "name":"hp",
+                         "type":"int",
+                         "value":5
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":0,
+                 "y":0
+                },
+                {
+                 "_comment":[
+                  "FAILURE: \"x\" is a string, but it must be a number.",
+                  "unpack_objects() rejects this object after the first one was unpacked. It used to free",
+                  "only the object array itself, leaking the first object's points and properties."
+                 ],
+                 "height":8,
+                 "id":2,
+                 "name":"invalid",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":8,
+                 "x":"32",
+                 "y":0
+                }],
+         "opacity":1,
+         "type":"objectgroup",
+         "visible":true,
+         "x":0,
+         "y":0
+        }],
+ "nextlayerid":9,
+ "nextobjectid":9,
+ "orientation":"orthogonal",
+ "renderorder":"right-down",
+ "tiledversion":"1.12.2",
+ "tileheight":16,
+ "tilesets":[],
+ "tilewidth":16,
+ "type":"map",
+ "version":"1.10",
+ "width":2
+}

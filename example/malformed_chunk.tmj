@@ -1,0 +1,53 @@
+{
+ "_comment":[
+  "Test fixture for test_map_load_malformed() in test/map_tests.c. This map is intentionally invalid."
+ ],
+ "compressionlevel":-1,
+ "height":2,
+ "infinite":true,
+ "layers":[
+        {
+         "chunks":[
+                {
+                 "data":[1, 2, 3, 4],
+                 "height":2,
+                 "width":2,
+                 "x":0,
+                 "y":0
+                },
+                {
+                 "_comment":[
+                  "FAILURE: \"data\" is a number, but it must be a string or an array.",
+                  "unpack_chunks() rejects this chunk after the first one was unpacked. It used to free",
+                  "only the chunk array itself, leaking the first chunk's \"data\"."
+                 ],
+                 "data":5,
+                 "height":2,
+                 "width":2,
+                 "x":2,
+                 "y":0
+                }],
+         "height":2,
+         "id":1,
+         "name":"chunks",
+         "opacity":1,
+         "startx":0,
+         "starty":0,
+         "type":"tilelayer",
+         "visible":true,
+         "width":4,
+         "x":0,
+         "y":0
+        }],
+ "nextlayerid":9,
+ "nextobjectid":9,
+ "orientation":"orthogonal",
+ "renderorder":"right-down",
+ "tiledversion":"1.12.2",
+ "tileheight":16,
+ "tilesets":[],
+ "tilewidth":16,
+ "type":"map",
+ "version":"1.10",
+ "width":2
+}
