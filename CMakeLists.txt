@@ -12,6 +12,9 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY lib)
 # Export compile commands
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Optional exports for Windows builds
+set(LIBTMJ_DEF_OPTIONAL_EXPORTS "")
+
 # Set options
 option(LIBTMJ_TEST "Enable unit tests" OFF)
 option(LIBTMJ_DOCS "Enable compiling documentation" OFF)
@@ -29,11 +32,15 @@ endif()
 if(LIBTMJ_ZSTD)
     find_package(Zstd REQUIRED)
     add_compile_definitions("LIBTMJ_ZSTD")
+    string(APPEND LIBTMJ_DEF_OPTIONAL_EXPORTS "    tmj_zstd_decompress\n")
 endif()
 if(LIBTMJ_ZLIB)
     find_package(ZLIB REQUIRED)
     add_compile_definitions("LIBTMJ_ZLIB")
+    string(APPEND LIBTMJ_DEF_OPTIONAL_EXPORTS "    tmj_zlib_decompress\n    tmj_zlib_compress\n")
 endif()
+
+configure_file(src/tmj.def.in "${CMAKE_CURRENT_BINARY_DIR}/tmj.def" @ONLY)
 
 add_library(tmj)
 target_sources(tmj
@@ -45,7 +52,7 @@ target_sources(tmj
         "src/tileset.c"
         "src/map.c"
         "src/util.c"
-        "src/tmj.def"
+        "${CMAKE_CURRENT_BINARY_DIR}/tmj.def"
 )
 
 target_compile_definitions(tmj PUBLIC

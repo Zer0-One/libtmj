@@ -41,6 +41,7 @@ cmake_install.cmake
 Makefile
 CTestTestfile.cmake
 Testing/
+/tmj.def
 
 # Prerequisites
 *.d
