@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "alloc.h"
 #include "decode.h"
 #include "log.h"
 
@@ -16,21 +17,32 @@ uint8_t* tmj_zstd_decompress(const uint8_t* data, size_t data_size, size_t* deco
         return NULL;
     }
 
-    size_t ret_size = ZSTD_getFrameContentSize(data, data_size);
+    unsigned long long content_size = ZSTD_getFrameContentSize(data, data_size);
 
-    if (ret_size == ZSTD_CONTENTSIZE_ERROR) {
+    if (content_size == ZSTD_CONTENTSIZE_ERROR) {
         logmsg(TMJ_LOG_ERR, "Decode (zstd): Unable to decompress non-zstd buffer");
 
         return NULL;
     }
 
-    if (ret_size == ZSTD_CONTENTSIZE_UNKNOWN) {
+    if (content_size == ZSTD_CONTENTSIZE_UNKNOWN) {
         logmsg(TMJ_LOG_ERR, "Decode (zstd): Unable to determine uncompressed size of compressed data");
 
         return NULL;
     }
 
-    void* ret = malloc(ret_size);
+    if (content_size > LIBTMJ_MAX_DECOMPRESSED_SIZE) {
+        logmsg(TMJ_LOG_ERR,
+                "Decode (zstd): Refusing to decompress, data would expand to %llu bytes, but the limit is %zu bytes",
+                content_size,
+                (size_t)LIBTMJ_MAX_DECOMPRESSED_SIZE);
+
+        return NULL;
+    }
+
+    size_t ret_size = (size_t)content_size;
+
+    void* ret = malloc_nonzero(ret_size);
 
     if (ret == NULL) {
         logmsg(TMJ_LOG_ERR, "Decode (zstd): Unable to allocate buffer for decompressed data, the system is out of memory");
@@ -50,7 +62,7 @@ uint8_t* tmj_zstd_decompress(const uint8_t* data, size_t data_size, size_t* deco
         return NULL;
     }
 
-    *decompressed_size = ret_size;
+    *decompressed_size = dsize;
 
     return ret;
 }
@@ -143,6 +155,10 @@ uint8_t* tmj_zlib_decompress(const uint8_t* data, size_t data_size, size_t* deco
             case Z_OK:
                 logmsg(TMJ_LOG_DEBUG, "Decode (zlib): inflate OK");
 
+                if (stream.total_out > LIBTMJ_MAX_DECOMPRESSED_SIZE) {
+                    goto fail_too_large;
+                }
+
                 void* tmp = realloc(out, INFLATE_BLOCK_SIZE * realloc_scale);
 
                 if (tmp == NULL) {
@@ -190,6 +206,11 @@ uint8_t* tmj_zlib_decompress(const uint8_t* data, size_t data_size, size_t* deco
 
     logmsg(TMJ_LOG_DEBUG, "Decode (zlib): Completed inflate, %zd bytes written to output buffer", stream.total_out);
 
+    // The stream might have ended inside the last block that the loop above allowed, so we check this again
+    if (stream.total_out > LIBTMJ_MAX_DECOMPRESSED_SIZE) {
+        goto fail_too_large;
+    }
+
     if (inflateEnd(&stream) != Z_OK) {
         logmsg(TMJ_LOG_ERR, "Decode (zlib): Completed inflate, but could not clean up; stream state was inconsistent");
 
@@ -199,6 +220,11 @@ uint8_t* tmj_zlib_decompress(const uint8_t* data, size_t data_size, size_t* deco
     *decompressed_size = stream.total_out;
 
     return out;
+
+fail_too_large:
+    logmsg(TMJ_LOG_ERR,
+            "Decode (zlib): Refusing to decompress, data inflates to more than the limit of %zu bytes",
+            (size_t)LIBTMJ_MAX_DECOMPRESSED_SIZE);
 
 fail_zlib:
     if (stream.msg) {
@@ -429,7 +455,7 @@ uint8_t* tmj_b64_decode(const char* data, size_t* decoded_size) {
     }
 
     size_t dSize = b64_decode_size(data);
-    uint8_t* out = malloc(dSize);
+    uint8_t* out = malloc_nonzero(dSize);
 
     if (out == NULL) {
         logmsg(TMJ_LOG_ERR, "Decode (b64): Unable to allocate output buffer, the system is out of memory");

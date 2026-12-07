@@ -23,6 +23,12 @@ option(LIBTMJ_ZLIB "Enable zlib/gzip decompression for tile layers" OFF)
 option(BUILD_SHARED_LIBS "Build as a shared library" ON)
 # To enable debug builds, use -DCMAKE_BUILD_TYPE=Debug
 
+# Set non-boolean options
+set(LIBTMJ_MAX_DECOMPRESSED_SIZE "1073741824" CACHE STRING "Maximum size, in bytes, that decompression routines will inflate a buffer to")
+if(NOT LIBTMJ_MAX_DECOMPRESSED_SIZE MATCHES "^[1-9][0-9]*$")
+    message(FATAL_ERROR "LIBTMJ_MAX_DECOMPRESSED_SIZE must be a positive whole number of bytes, got '${LIBTMJ_MAX_DECOMPRESSED_SIZE}'")
+endif()
+
 if(WIN32)
     find_package(jansson CONFIG REQUIRED)
 else()
@@ -60,6 +66,7 @@ target_compile_definitions(tmj PUBLIC
     LIBTMJ_VERSION_MINOR=${PROJECT_VERSION_MINOR}
     LIBTMJ_VERSION_PATCH=${PROJECT_VERSION_PATCH}
     LIBTMJ_VERSION="${PROJECT_VERSION}"
+    LIBTMJ_MAX_DECOMPRESSED_SIZE=${LIBTMJ_MAX_DECOMPRESSED_SIZE}
 )
 
 # Control symbol visibility

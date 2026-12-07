@@ -34,14 +34,15 @@ cmake --build . --config Release
 
 Available cmake build options:
 
-Option              | Description
-------------------- | -----------
-BUILD\_SHARED\_LIBS | Builds a shared library instead of a static library.
-CMAKE\_BUILD\_TYPE  | One of "Release" (optimization) or "Debug" (runtime sanitizers + debug symbols)
-LIBTMJ\_DOCS        | Also build documentation.
-LIBTMJ\_ZSTD        | Build zstd decompression routines.
-LIBTMJ\_ZLIB        | Build zlib and gzip decompression routines.
-LIBTMJ\_TEST        | Build the test suite.
+Option                          | Description
+-------------------             | -----------
+BUILD\_SHARED\_LIBS             | Builds a shared library instead of a static library.
+CMAKE\_BUILD\_TYPE              | One of "Release" (optimization) or "Debug" (runtime sanitizers + debug symbols)
+LIBTMJ\_DOCS                    | Also build documentation.
+LIBTMJ\_ZSTD                    | Build zstd decompression routines.
+LIBTMJ\_ZLIB                    | Build zlib and gzip decompression routines.
+LIBTMJ\_TEST                    | Build the test suite.
+LIBTMJ\_MAX\_DECOMPRESSED\_SIZE | Maximum size that the decompression routines will inflate a buffer to. Default: 1GiB (1 layer of 16384 x 16384 tiles).
 
 ## Testing
 

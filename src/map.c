@@ -2,6 +2,7 @@
 
 #include <jansson.h>
 
+#include "alloc.h"
 #include "log.h"
 #include "tileset.h"
 #include "tmj.h"
@@ -25,7 +26,7 @@ Property* unpack_properties(json_t* properties) {
 
     size_t property_count = json_array_size(properties);
 
-    Property* ret = calloc(property_count, sizeof(Property));
+    Property* ret = calloc_nonzero(property_count, sizeof(Property));
 
     if (ret == NULL) {
         logmsg(TMJ_LOG_ERR, "Unable to unpack properties, the system is out of memory");
@@ -166,7 +167,7 @@ Point* unpack_points(json_t* points) {
 
     size_t point_count = json_array_size(points);
 
-    Point* ret = calloc(point_count, sizeof(Point));
+    Point* ret = calloc_nonzero(point_count, sizeof(Point));
 
     if (ret == NULL) {
         logmsg(TMJ_LOG_ERR, "Unable to unpack points, the system is out of memory");
@@ -300,7 +301,7 @@ Object* unpack_objects(json_t* objects) {
 
     size_t object_count = json_array_size(objects);
 
-    Object* ret = calloc(object_count, sizeof(Object));
+    Object* ret = calloc_nonzero(object_count, sizeof(Object));
 
     if (ret == NULL) {
         logmsg(TMJ_LOG_ERR, "Unable to unpack objects, the system is out of memory");
@@ -468,7 +469,7 @@ Chunk* unpack_chunks(json_t* chunks, size_t* chunk_count) {
 
     size_t count = json_array_size(chunks);
 
-    Chunk* ret = calloc(count, sizeof(Chunk));
+    Chunk* ret = calloc_nonzero(count, sizeof(Chunk));
 
     if (ret == NULL) {
         logmsg(TMJ_LOG_ERR, "Unable to unpack chunks, the system is out of memory");
@@ -519,7 +520,7 @@ Chunk* unpack_chunks(json_t* chunks, size_t* chunk_count) {
         } else if (json_is_array(data)) {
             ret[idx].data_count = json_array_size(data);
 
-            ret[idx].data_uint = calloc(ret[idx].data_count, sizeof(unsigned int));
+            ret[idx].data_uint = calloc_nonzero(ret[idx].data_count, sizeof(unsigned int));
 
             if (ret[idx].data_uint == NULL) {
                 logmsg(TMJ_LOG_ERR, "Unable to unpack chunk data, the system is out memory");
@@ -783,7 +784,7 @@ Layer* unpack_layers(json_t* layers) {
 
                 ret[idx].data_count = json_array_size(data);
 
-                ret[idx].data_uint = calloc(ret[idx].data_count, sizeof(unsigned int));
+                ret[idx].data_uint = calloc_nonzero(ret[idx].data_count, sizeof(unsigned int));
 
                 if (ret[idx].data_uint == NULL) {
                     logmsg(TMJ_LOG_ERR, "Unable to unpack layer[%d]->data, the system is out of memory", ret[idx].id);
@@ -1057,7 +1058,7 @@ Map* map_load_json(json_t* root, const char* path) {
 
     size_t tileset_count = json_array_size(tilesets);
 
-    map->tilesets = calloc(tileset_count, sizeof(Tileset));
+    map->tilesets = calloc_nonzero(tileset_count, sizeof(Tileset));
 
     if (map->tilesets == NULL) {
         logmsg(TMJ_LOG_ERR, "Unable to unpack map[%s]->tilesets, the system is out of memory", path);

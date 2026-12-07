@@ -2,6 +2,7 @@
 
 #include <jansson.h>
 
+#include "alloc.h"
 #include "log.h"
 #include "map.h"
 #include "tmj.h"
@@ -200,7 +201,7 @@ int unpack_tileset(json_t* tileset, Tileset* ret) {
 
         ret->terrain_count = json_array_size(terrains);
 
-        ret->terrains = calloc(ret->terrain_count, sizeof(Terrain));
+        ret->terrains = calloc_nonzero(ret->terrain_count, sizeof(Terrain));
 
         if (ret->terrains == NULL) {
             logmsg(TMJ_LOG_ERR, "Unable to unpack tileset[%s]->terrains, the system is out of memory", ret->name);
@@ -258,7 +259,7 @@ int unpack_tileset(json_t* tileset, Tileset* ret) {
 
         ret->tile_count = json_array_size(tiles);
 
-        ret->tiles = calloc(ret->tile_count, sizeof(Tile));
+        ret->tiles = calloc_nonzero(ret->tile_count, sizeof(Tile));
 
         if (ret->tiles == NULL) {
             logmsg(TMJ_LOG_ERR, "Unable to unpack tileset[%s]->tiles, the system is out of memory", ret->name);
@@ -444,7 +445,7 @@ int unpack_tileset(json_t* tileset, Tileset* ret) {
                     goto fail_tiles;
                 }
 
-                ret->tiles[idx].animation = calloc(json_array_size(animation), sizeof(Frame));
+                ret->tiles[idx].animation = calloc_nonzero(json_array_size(animation), sizeof(Frame));
 
                 if (ret->tiles[idx].animation == NULL) {
                     logmsg(TMJ_LOG_ERR,

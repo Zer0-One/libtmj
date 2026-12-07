@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "alloc.h"
 #include "decode.h"
 #include "log.h"
 
@@ -32,7 +33,7 @@ uint32_t* tmj_decode_layer(const char* data, const char* encoding, const char* c
     uint8_t* dat2 = NULL;
 
     if (strlen(compression) == 0) {
-        dat2 = malloc(dsize);
+        dat2 = malloc_nonzero(dsize);
 
         if (dat2 == NULL) {
             logmsg(TMJ_LOG_ERR, "Could not allocate buffer for decoded layer data, the system is out of memory");

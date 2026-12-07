@@ -153,6 +153,59 @@ void test_zstd_decode(void) {
     free(out);
     free(msg_decompressed);
 }
+
+void test_zstd_decode_too_large(void) {
+    // Build a valid zstd frame that expands to one more zero byte than the limit allows.
+    // https://github.com/meta/zstd/blob/dev/doc/zstd_compression_format.md#frames
+    const unsigned long long content_size = (unsigned long long)LIBTMJ_MAX_DECOMPRESSED_SIZE + 1;
+    const unsigned long long max_block_size = 1 << 17;
+    const size_t block_count = (size_t)((content_size + max_block_size - 1) / max_block_size);
+
+    uint8_t* frame = malloc(13 + (block_count * 4));
+    TEST_ASSERT_NOT_NULL(frame);
+
+    size_t len = 0;
+
+    // Magic number
+    frame[len++] = 0x28;
+    frame[len++] = 0xB5;
+    frame[len++] = 0x2F;
+    frame[len++] = 0xFD;
+
+    // Frame header descriptor: single segment, with an 8-byte content size
+    frame[len++] = 0xE0;
+
+    for (int i = 0; i < 8; i++) {
+        frame[len++] = (content_size >> (8 * i)) & 0xFF;
+    }
+
+    for (unsigned long long remaining = content_size; remaining > 0;) {
+        unsigned long long block_size = remaining < max_block_size ? remaining : max_block_size;
+
+        remaining -= block_size;
+
+        // Block header: last block flag, block type 1 (RLE), and block size
+        uint32_t header = (remaining == 0 ? 1 : 0) | (1 << 1) | ((uint32_t)block_size << 3);
+
+        frame[len++] = header & 0xFF;
+        frame[len++] = (header >> 8) & 0xFF;
+        frame[len++] = (header >> 16) & 0xFF;
+
+        // The byte to repeat
+        frame[len++] = 0;
+    }
+
+    size_t decompressed_size = 0;
+
+    uint8_t* out = tmj_zstd_decompress(frame, len, &decompressed_size);
+
+    bool rejected = out == NULL;
+
+    free(frame);
+    free(out);
+
+    TEST_ASSERT_TRUE(rejected);
+}
 #endif
 
 int main(void) {
@@ -166,6 +219,7 @@ int main(void) {
 #endif
 #ifdef LIBTMJ_ZSTD
     RUN_TEST(test_zstd_decode);
+    RUN_TEST(test_zstd_decode_too_large);
 #endif
     return UNITY_END();
 }
