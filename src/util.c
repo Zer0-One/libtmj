@@ -20,6 +20,12 @@ uint32_t* tmj_decode_layer(const char* data, const char* encoding, const char* c
         return NULL;
     }
 
+    if (compression == NULL) {
+        logmsg(TMJ_LOG_ERR, "Unable to decode layer with NULL compression");
+
+        return NULL;
+    }
+
     size_t dsize = 0;
     uint8_t* dat = tmj_b64_decode(data, &dsize);
 
